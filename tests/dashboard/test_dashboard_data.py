@@ -115,6 +115,13 @@ class QueryTests(unittest.TestCase):
             data.MartData(Connection(), {}).anomalies()
         self.assertEqual(caught.exception.code, "source_not_configured")
 
+    def test_analytics_sources_default_to_marts_of_migration_006(self):
+        names = list(data.SOURCE_ENV.values())
+        with patch.dict("os.environ", {name: "" for name in names}):
+            self.assertEqual(data.MartData(Connection()).sources, data.DEFAULT_SOURCES)
+        with patch.dict("os.environ", {"SMA_DASHBOARD_ANOMALIES_VIEW": "mart.other"}):
+            self.assertEqual(data.MartData(Connection()).sources["anomalies"], "mart.other")
+
     def test_analytics_identifier_cannot_contain_sql(self):
         connection = Connection()
         with self.assertRaises(data.DataUnavailable) as caught:

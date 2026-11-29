@@ -32,6 +32,20 @@ SOURCE_ENV = {
     "schools": "SMA_DASHBOARD_SCHOOLS_VIEW",
     "p1_groups": "SMA_DASHBOARD_P1_GROUPS_VIEW",
 }
+# Витрины результатов аналитики из db/migrations/006_analytics_results.sql. Переменные
+# окружения SOURCE_ENV их переопределяют; без них (старый .env) берутся эти имена.
+DEFAULT_SOURCES = {
+    "anomalies": "mart.anomalies",
+    "runs": "mart.analysis_runs",
+    "schools": "mart.school_index",
+    "p1_groups": "mart.p1_groups",
+}
+
+
+def configured_sources():
+    """Источники аналитики: переменная окружения, иначе витрина по умолчанию."""
+    return {name: os.environ.get(variable) or DEFAULT_SOURCES[name]
+            for name, variable in SOURCE_ENV.items()}
 
 
 def database_is_synthetic():
@@ -114,9 +128,7 @@ class MartData:
 
     def __init__(self, connection, sources=None):
         self.connection = connection
-        self.sources = dict(sources) if sources is not None else {
-            name: os.environ.get(variable) for name, variable in SOURCE_ENV.items()
-        }
+        self.sources = dict(sources) if sources is not None else configured_sources()
         self.metadata = {
             "mode": "database", "synthetic": None,
             "note": "Происхождение данных БД требуется подтвердить у команды.",
@@ -335,9 +347,7 @@ def read_page(key, loader, *, mode="database", fixture_path=None, sources=None,
               connection_factory=None, cache=PAGE_CACHE):
     """key включает имя страницы и все фильтры; loader читает связанные данные вместе."""
     fixture = Path(fixture_path or DEFAULT_DEMO)
-    source_identity = sources if sources is not None else {
-        name: os.environ.get(variable) for name, variable in SOURCE_ENV.items()
-    }
+    source_identity = sources if sources is not None else configured_sources()
     identity = (
         os.environ.get("SMA_DB_HOST"), os.environ.get("SMA_DB_PORT"),
         os.environ.get("POSTGRES_DB"), _freeze(source_identity), connection_factory,

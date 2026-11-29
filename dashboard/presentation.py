@@ -95,12 +95,34 @@ def time_text(value):
     return value.astimezone(MSK).strftime("%d.%m.%Y %H:%M:%S МСК")
 
 
-def is_stale(value, now):
+STALE_SEC = 120  # NFR-01: от события на платформе до экрана — не более 120 с
+# Адреса, которые загрузчик опрашивает реже раза в минуту (config/platforms.yaml,
+# intervals_sec): для них задержка — интервал опроса плюс те же 120 с.
+SLOW_ENDPOINTS = {
+    "dictionaries/kim": 600, "dictionaries/scales": 600,
+    "dictionaries/regions": 3600, "dictionaries/schools": 3600,
+    "dictionaries/subjects": 3600,
+}
+
+
+def freshness_limit(endpoint):
+    """Допустимая задержка адреса, секунды: факты и сводка — 120 с, справочники — дольше."""
+    return SLOW_ENDPOINTS.get(endpoint, 0) + STALE_SEC
+
+
+def is_stale(value, now, limit=STALE_SEC):
     if value is None:
         return None
     if isinstance(value, str):
         value = datetime.fromisoformat(value)
-    return (now - value).total_seconds() > 120
+    return (now - value).total_seconds() > limit
+
+
+def is_delayed(row, now):
+    """Строка mart.data_freshness: задержка больше допустимой для ее адреса."""
+    limit = freshness_limit(row["endpoint"])
+    return bool((row["lag_sec"] is not None and row["lag_sec"] > limit)
+                or is_stale(row["last_ok_at"], now, limit))
 
 
 def anomaly_feed(state, rows, source):

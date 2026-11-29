@@ -260,6 +260,11 @@ class AnalysisRunner:
                     conn,
                     "SELECT status, result_status, false AS deleted FROM mart.sessions_current",
                 )
+                if sessions.empty:
+                    # Загрузчик только запустился, сессий еще нет. Без этой проверки первый
+                    # расчет шел по пустой базе, и следующий — лишь через 10 минут:
+                    # живой экран все это время показывал «аномалий нет».
+                    return
                 reason = self.scheduler.tick(utc_now(), sessions)
                 if reason:
                     run_analysis(conn, reason)

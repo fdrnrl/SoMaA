@@ -359,12 +359,26 @@ def test_live_screen(conn):
     assert list(rows["exam_type"]) == sorted(EXAMS)
     assert rows["last_successful_load_at"].notna().all()
     assert all(value == {} for value in rows["anomalies_by_rule"])
+    # Два завершенных расчета ОГЭ: второй подтвердил А1 и А3, а А2 нашел только первый.
+    old_run, new_run = (
+        scalar(
+            conn,
+            "INSERT INTO analytics.analysis_runs (started_at, finished_at, status, scope) "
+            "VALUES (now(), now(), 'ok', '[{\"exam_type\": \"OGE\", \"subject_code\": \"02\"}]') "
+            "RETURNING run_id",
+        )
+        for _ in range(2)
+    )
     conn.execute(
-        "INSERT INTO analytics.anomalies (rule, exam_type, object_type, object_id) "
-        "VALUES ('A1', 'OGE', 'school', '77001'), ('A3', 'OGE', 'participant', 'p_000001')"
+        "INSERT INTO analytics.anomalies "
+        "(rule, exam_type, object_type, object_id, run_id, last_run_id) VALUES "
+        "('A1', 'OGE', 'school', '77001', %(old)s, %(new)s), "
+        "('A3', 'OGE', 'participant', 'p_000001', %(new)s, %(new)s), "
+        "('A2', 'OGE', 'group', '77002:v1:abc', %(old)s, %(old)s)",
+        {"old": old_run, "new": new_run},
     )
     anomalies = scalar(conn, "SELECT anomalies_by_rule FROM mart.live WHERE exam_type = 'OGE'")
-    assert anomalies == {"A1": 1, "A3": 1}
+    assert anomalies == {"A1": 1, "A3": 1}, "А2 не подтвержден последним расчетом — не считается"
 
 
 def test_data_freshness(conn):

@@ -4,7 +4,7 @@ import math
 from collections import defaultdict
 from textwrap import fill
 
-from dashboard.presentation import EXAM_NAMES, distribution_stats, score_text
+from dashboard.presentation import EXAM_NAMES, distribution_stats, freshness_limit, score_text
 
 COLORS = ("#2457D6", "#B45309", "#0F766E", "#7C3AED")
 
@@ -254,8 +254,9 @@ def freshness_delays(rows):
     result, ax = figure(max(3.5, len(rows) * 0.55 + 1.5))
     labels = [_label(str(r["platform"]) + " · " + r["endpoint"], 42) for r in rows]
     values = [r["lag_sec"] if r["lag_sec"] is not None else math.nan for r in rows]
-    colors = [COLORS[1] if math.isfinite(value) and value > 120 else COLORS[0]
-              for value in values]
+    limits = [freshness_limit(r["endpoint"]) for r in rows]
+    colors = [COLORS[1] if math.isfinite(value) and value > limit else COLORS[0]
+              for value, limit in zip(values, limits, strict=True)]
     ax.barh(range(len(rows)), values, color=colors)
     for index, value in enumerate(values):
         if not math.isfinite(value):

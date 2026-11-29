@@ -187,6 +187,19 @@ def test_scheduler_runs_periodically_and_once_after_exam(app, monkeypatch):
     assert reasons == ["final"], "набор medium — экзамен завершен: один финальный расчет"
 
 
+def test_runner_waits_for_sessions_before_first_run(monkeypatch):
+    """Пустая база при старте загрузчика: расчета нет, и планировщик не «тратит» первый запуск."""
+    calls = []
+    monkeypatch.setattr(analytics_job, "app_connection", lambda: _NoClose(None))
+    monkeypatch.setattr(
+        analytics_job, "read_frame", lambda conn, query, params=(): analytics_job.pd.DataFrame()
+    )
+    monkeypatch.setattr(analytics_job, "run_analysis", lambda conn, reason: calls.append(reason))
+    runner = analytics_job.AnalysisRunner()
+    runner.tick(0)
+    assert calls == [] and runner.scheduler.last_run is None
+
+
 class _NoClose:
     """Соединение теста для `with app_connection() as conn` без закрытия."""
 

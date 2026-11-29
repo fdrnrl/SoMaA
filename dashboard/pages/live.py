@@ -3,7 +3,14 @@
 from datetime import datetime
 
 from dashboard import charts, data, ui
-from dashboard.presentation import EXAM_NAMES, RULE_NAMES, anomaly_feed, is_stale, time_text
+from dashboard.presentation import (
+    EXAM_NAMES,
+    RULE_NAMES,
+    anomaly_feed,
+    is_delayed,
+    is_stale,
+    time_text,
+)
 
 from ._common import _begin, _chart_page, _optional, _plot, _read, _run_choice
 
@@ -100,16 +107,17 @@ def _live_body(st, service, mode):
     if not fresh:
         st.info("Нет сведений о загрузках. Статический снимок не подтверждает работу live.")
     else:
-        delayed = [r for r in fresh if (r["lag_sec"] is not None and r["lag_sec"] > 120)
-                   or is_stale(r["last_ok_at"], now)]
+        delayed = [r for r in fresh if is_delayed(r, now)]
         if mode == "database" and delayed:
-            st.warning("Есть источники с задержкой более 120 с; подробности в таблице.")
+            st.warning("Есть источники с задержкой больше допустимой; подробности в таблице.")
         ordered = sorted(fresh, key=lambda r: (r["lag_sec"] is None,
                                                -(r["lag_sec"] or 0),
                                                r["platform"], r["endpoint"]))
         visible = _chart_page(st, service, ordered, "live_freshness_page",
                               label="Источники на графике")
-        st.caption("Задержки больше 120 с выделены цветом. Неизвестное время не означает ноль.")
+        st.caption("Задержки больше допустимой выделены цветом: 120 с для ответов, сессий "
+                   "и сводки; для справочников, КИМ и шкал — их интервал опроса плюс 120 с. "
+                   "Неизвестное время не означает ноль.")
         _plot(st, lambda: charts.freshness_delays(visible))
         st.dataframe(fresh, hide_index=True)
 

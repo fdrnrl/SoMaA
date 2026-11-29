@@ -59,6 +59,23 @@ class PresentationTests(unittest.TestCase):
         self.assertIsNone(presentation.is_stale(None, NOW))
         self.assertIn("МСК", presentation.time_text(NOW))
 
+    def test_slow_endpoints_are_delayed_only_after_their_poll_interval(self):
+        def row(endpoint, lag):
+            return {"endpoint": endpoint, "lag_sec": lag,
+                    "last_ok_at": NOW - timedelta(seconds=lag)}
+
+        # Справочники опрашиваются раз в час, КИМ и шкалы — раз в 10 минут.
+        self.assertFalse(presentation.is_delayed(row("dictionaries/regions", 3000), NOW))
+        self.assertTrue(presentation.is_delayed(row("dictionaries/regions", 3721), NOW))
+        self.assertFalse(presentation.is_delayed(row("dictionaries/kim", 700), NOW))
+        self.assertTrue(presentation.is_delayed(row("dictionaries/kim", 721), NOW))
+        # Факты и сводка — по-прежнему 120 с (NFR-01).
+        self.assertFalse(presentation.is_delayed(row("answers", 120), NOW))
+        self.assertTrue(presentation.is_delayed(row("answers", 121), NOW))
+        self.assertTrue(presentation.is_delayed(row("live-status", 121), NOW))
+        self.assertFalse(presentation.is_delayed(
+            {"endpoint": "answers", "lag_sec": None, "last_ok_at": None}, NOW))
+
 
 class GeometryTests(unittest.TestCase):
     def test_real_novosibirsk_polygon_and_twenty_unique_codes(self):

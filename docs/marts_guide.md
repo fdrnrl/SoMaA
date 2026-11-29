@@ -89,7 +89,7 @@
 | `in_progress`, `finished`, `annulled`, `absent` | сколько работ идет, сдано, аннулировано, неявок — по сводке платформы |
 | `generated_at` | когда платформа составила сводку |
 | `last_successful_load_at` | последняя успешная загрузка СМА с этой платформы |
-| `anomalies_by_rule` | `{"A1": 1, "A3": 2}` — срабатывания правил из `analytics.anomalies`; `{}` — нет |
+| `anomalies_by_rule` | `{"A1": 1, "A3": 2}` — аномалии, подтвержденные последним завершенным расчетом экзамена (`is_active` в `mart.anomalies`); `{}` — нет или расчета еще не было |
 
 ```sql
 SELECT exam_type, in_progress, finished, annulled, absent,
@@ -115,6 +115,10 @@ ORDER BY failing_now DESC, lag_sec DESC;
 
 `last_error_reason`: `http_401` — неверный токен; `http_503`, `timeout`, `network` — платформа
 недоступна; `bad_json`, `no_wrapper` — платформа прислала испорченный ответ.
+
+`lag_sec` сравнивайте с интервалом опроса адреса: справочники `dictionaries/regions`,
+`schools`, `subjects` загружаются раз в час, `dictionaries/kim` и `scales` — раз в 10 минут.
+Задержка у них до 3720 и 720 с — норма; 120 с — порог для фактов и `live-status`.
 
 ### `mart.sessions_current` — сессии учеников
 

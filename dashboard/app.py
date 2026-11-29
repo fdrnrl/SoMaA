@@ -167,4 +167,9 @@ def main(st=None, service=None):
 
 
 if __name__ == "__main__":
+    from dotenv import load_dotenv
+
+    # .env до первой страницы: иначе пометка о синтетике и источники аналитики
+    # видны только после первого подключения к базе. Окружение важнее .env.
+    load_dotenv()
     main()

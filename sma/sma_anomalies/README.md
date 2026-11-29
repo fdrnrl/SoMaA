@@ -18,13 +18,15 @@
 | индекс | среднее скорректированных z-оценок П1–П4 → перечень школ для проверки | FR-42–FR-44 |
 
 ## Запуск
+Из корня проекта, после `make install` и `make gen-medium`:
 ```bash
-pip install -r requirements.txt
-python -m sma.sma_anomalies Тестовые_данные_СМА_v2/medium out/        # считает все 4 платформы, пишет CSV
-python -m sma.sma_anomalies.check_key Тестовые_данные_СМА_v2/medium   # сверка с ключом набора (T-63)
-python tests/run_tests.py            # все тесты одной командой (или просто: pytest -q)
+make rules                                                         # расчет по базе → схема analytics (sma/analytics_job.py)
+.venv/bin/python -m sma.sma_anomalies data/generated/medium out/   # расчет по файлам набора, пишет CSV
+.venv/bin/python -m sma.sma_anomalies.check_key data/generated/medium   # сверка с ключом набора (T-63)
+make test ARGS="tests/anomalies -q"                                # тесты модуля
 ```
-Тестам интеграции нужен набор: `SMA_DATA=путь/к/Тестовые_данные_СМА_v2` (по умолчанию ищется в текущей папке; нет набора — тесты пропускаются).
+Тестам интеграции нужен набор: `SMA_DATA=путь/к/папке` с `small/` и `medium/` внутри
+(например, `data/generated`); нет набора — тесты пропускаются.
 
 Результат запуска (`results/medium`, `results/small`): `anomalies.csv` (раздел 7.2), `schools.csv` (7.4), `groups.csv` (7.3),
 `details.csv` (состав групп А2), `run-log.jsonl` (журнал запуска с параметрами таблицы 13, NFR-24).
@@ -50,7 +52,7 @@ tests/           50 тестов: unit, интеграционные, property-b
 `sessions` (participant_id, exam_type, subject_code, variant_id, region_code, school_code, room_code, status, result_status, primary_score, updated_at, deleted),
 `answers` (participant_id, task_number, answer, is_correct, deleted), `events` (participant_id, event_type, deleted),
 `subjects` (exam_type, subject_code, threshold_score). Удаленные записи отбрасываются; в расчетах — только `finished` и `final`/`appeal_changed`.
-Запись результатов в схему `analytics` БД и вызов `Scheduler.tick` по таймеру — на стороне пайплайна/оркестратора: модуль отдает DataFrame и CSV.
+Запись результатов в схему `analytics` БД и вызов `Scheduler.tick` по таймеру — на стороне пайплайна: `sma/analytics_job.py` (класс `AnalysisRunner` вызывает загрузчик; первый расчет — когда в базе появились сессии). Модуль отдает DataFrame и CSV.
 
 ## Результаты проверки
 * **Ключ набора:** medium — 56 проверок, small — 33, все пройдены: заложенное найдено, ловушки (A2_blank, A3_focus, A3_deleted, deleted_session) не сработали, лишних А1/А3 нет.

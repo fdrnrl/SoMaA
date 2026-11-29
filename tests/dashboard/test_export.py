@@ -4,14 +4,29 @@ import copy
 import csv
 import io
 import unittest
+from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
 from decimal import Decimal
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 from test_auth import StopPage
 from test_streamlit_pages import SavedAnalytics
 
 from dashboard import auth, data, export, pages, ui
+from dashboard.pages import _common, analysis, anomalies
+
+PAGE_MODULES = (_common, anomalies, analysis)
+
+
+@contextmanager
+def patch_pages(name, **kwargs):
+    """Подменяет помощник страниц во всех модулях, которые его импортировали."""
+    with ExitStack() as stack:
+        mock = Mock(**kwargs)
+        for module in PAGE_MODULES:
+            if hasattr(module, name):
+                stack.enter_context(patch.object(module, name, mock))
+        yield mock
 
 
 def read_csv(content):
@@ -96,7 +111,7 @@ class CsvFormatTests(unittest.TestCase):
 
 class CsvPageTests(unittest.TestCase):
     def make_page(self, empty=False):
-        st, service = Mock(), Mock()
+        st, service = MagicMock(), Mock()  # MagicMock: страницы используют with st.expander()
         st.session_state = {}
         reader = SavedAnalytics(empty)
 
@@ -107,7 +122,7 @@ class CsvPageTests(unittest.TestCase):
 
     def test_anomaly_button_exports_displayed_rows_and_click_checks_activity(self):
         st, service, reader, read = self.make_page()
-        with patch.object(pages, "_read", side_effect=read):
+        with patch_pages("_read", side_effect=read):
             pages.anomalies_page(st, service, "demo")
         args = st.download_button.call_args.kwargs
         self.assertEqual(args["data"], export.anomalies_csv(st.dataframe.call_args.args[0]))
@@ -122,8 +137,8 @@ class CsvPageTests(unittest.TestCase):
             with self.subTest(empty=empty):
                 st, service, reader, read = self.make_page(empty)
                 choices = [7, "EGE", "02"] + ([] if empty else [("EGE", "02", "s001")])
-                with patch.object(pages, "_read", side_effect=read), \
-                        patch.object(pages, "_choice", side_effect=choices):
+                with patch_pages("_read", side_effect=read), \
+                        patch_pages("_choice", side_effect=choices):
                     pages.analysis_page(st, service, "database")
                 args = st.download_button.call_args.kwargs
                 self.assertEqual(args["file_name"], "schools_run_7_exam_EGE_subject_02.csv")
@@ -141,16 +156,16 @@ class CsvPageTests(unittest.TestCase):
                 render(st, denied, "demo")
             st.download_button.assert_not_called()
         st, service, reader, read = self.make_page()
-        with patch.object(pages, "_read", return_value=None):
+        with patch_pages("_read", return_value=None):
             pages.anomalies_page(st, service, "database")
             pages.analysis_page(st, service, "database")
-        with patch.object(pages, "_read", return_value={"rows": [], "error": None}):
+        with patch_pages("_read", return_value={"rows": [], "error": None}):
             pages.analysis_page(st, service, "demo")
         st.download_button.assert_not_called()
 
     def test_invalid_export_data_shows_error_without_download(self):
         st, service = Mock(), Mock()
-        pages._download(st, service, "database", [{}], export.anomalies_csv,
+        _common._download(st, service, "database", [{}], export.anomalies_csv,
                         "anomalies.csv", "anomalies_csv")
         st.download_button.assert_not_called()
         st.error.assert_called_once()

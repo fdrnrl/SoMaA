@@ -30,9 +30,9 @@
 Из своего кода можно пользоваться готовым: `sma.db.connect(...)` — подключение к базе
 по настройкам из `.env`; `sma.normalize.normalize_answer` — нормализация ответа.
 
-**Дашборду нужен Streamlit**, его пока нет в `requirements.txt`: добавьте строку
-`streamlit==<версия>` (точная версия обязательна, тест T-38), выполните `make install`
-и согласуйте с командой в merge request. `make dashboard` запускает приложение так,
+Зависимости дашборда (`streamlit`, `matplotlib`, `bcrypt`) уже закреплены в `requirements.txt`
+точными версиями и ставятся `make install`. Новая библиотека — так же, строкой `пакет==версия`
+(тест T-38), по согласованию с командой. `make dashboard` запускает приложение так,
 что из `dashboard/` доступны пакеты проекта: `from dashboard import data`, `from sma.db import connect`.
 
 ## 1. База с данными у себя за 15 минут
@@ -151,8 +151,8 @@ DBeaver: PostgreSQL, host `localhost`, port `5432`, database `sma`, user и па
 | `mart.variant_comparison` **М** | задание × вариант | `share_score`, `participants`, `diff_from_others` — насколько вариант легче (+) или труднее (−) остальных |
 | `mart.proctoring_counts` | ученик с событиями прокторинга | `counted_events` (переключение вкладки, копирование, вставка, выход из полноэкранного режима), `focus_lost` (не засчитывается), `last_event_at` |
 | `mart.expert_progress` | экзамен × предмет | `pending`, `checked`, `appeal`, `share_checked` — ход проверки части 2 |
-| `mart.live` | платформа | `in_progress`, `finished`, `annulled`, `absent` — сводка платформы; `generated_at` — когда платформа ее составила; `last_successful_load_at` — последняя успешная загрузка; `anomalies_by_rule` — `{"A1": 1, "A3": 2}` из `analytics.anomalies` |
-| `mart.data_freshness` | платформа × адрес API | `last_ok_at`, `last_error_at`, `last_error_reason`, `lag_sec` — секунд с последней успешной загрузки |
+| `mart.live` | платформа | `in_progress`, `finished`, `annulled`, `absent` — сводка платформы; `generated_at` — когда платформа ее составила; `last_successful_load_at` — последняя успешная загрузка; `anomalies_by_rule` — `{"A1": 1, "A3": 2}`: аномалии, подтвержденные последним завершенным расчетом (`mart.anomalies.is_active`) |
+| `mart.data_freshness` | платформа × адрес API | `last_ok_at`, `last_error_at`, `last_error_reason`, `lag_sec` — секунд с последней успешной загрузки. Справочники опрашиваются раз в час, КИМ и шкалы — раз в 10 минут, поэтому их `lag_sec` больше 120 с — это нормально |
 
 **Готовые запросы** к каждой витрине, соединения, данные для правил и чтение из Python —
 в [marts_guide.md](marts_guide.md).
@@ -175,7 +175,11 @@ DBeaver: PostgreSQL, host `localhost`, port `5432`, database `sma`, user и па
 
 Живой экран:
 
-- **Свежесть.** Если `now() - last_successful_load_at` больше 2 минут — показывайте
+- **Свежесть адресов.** Порог задержки зависит от адреса: 120 с для сессий, ответов, оценок,
+  прокторинга и `live-status`; для КИМ и шкал — 600 + 120 с, для справочников регионов,
+  школ и предметов — 3600 + 120 с (так часто их опрашивает загрузчик). Готовая функция —
+  `dashboard.presentation.is_delayed`.
+- **Свежесть платформы.** Если `now() - last_successful_load_at` больше 2 минут — показывайте
   предупреждение «данные платформы не обновляются», причину — из `mart.data_freshness.last_error_reason`
   (`http_401` — неверный токен, `timeout` / `network` — платформа недоступна, `bad_json` — платформа
   прислала испорченный ответ).
@@ -238,6 +242,11 @@ DBeaver: PostgreSQL, host `localhost`, port `5432`, database `sma`, user и па
 
 ### Куда писать результаты
 
+Обычно ничего писать не нужно: результаты модуля аналитика в базу сохраняет
+`sma/analytics_job.py` (выше). Ручная запись ниже — для разовых проверок. Учтите:
+витрины `mart.anomalies` и `mart.live` показывают только строки с `run_id` завершенного
+расчета (`analytics.analysis_runs.status = 'ok'`); строка без `run_id` на экраны не попадет.
+
 Схема `analytics` (роль `sma_app`). Таблицы созданы по ТЗ:
 
 - `analytics.anomalies` — срабатывания А1–А3: `rule` (`A1`, `A2`, `A3`), `exam_type`, `subject_code`,
@@ -255,7 +264,8 @@ DBeaver: PostgreSQL, host `localhost`, port `5432`, database `sma`, user и па
 
   Для группы А2 `object_id` — устойчивый идентификатор группы, например
   `школа/вариант/первые 8 знаков md5 отсортированных участников`.
-  Живой экран сразу покажет число срабатываний (`mart.live.anomalies_by_rule`).
+  Число срабатываний на живом экране (`mart.live.anomalies_by_rule`) — по аномалиям,
+  у которых `last_run_id` — последний завершенный расчет их экзамена.
 - `analytics.analysis_runs` — запуск расчета П1–П4 и индекса (`params` — параметры в jsonb);
 - `analytics.p1_groups` — группы П1 запуска (`participant_ids` — массив, `min_p_value`);
 - `analytics.school_index` — индекс школ запуска: `p1`…`p4b`, `z1`…`z4b`, `index`, `in_list`.
@@ -336,5 +346,6 @@ print("пропущено:", expected - found, "лишние:", found - expected
 | витрина пустая или старая | `SELECT * FROM mart.data_freshness` — идут ли загрузки; `make load-files DATA=...` загружает набор заново |
 | загрузились не все данные после смены набора | `make db-reset`, затем загрузить заново |
 | `kim_stats` пуст | экзамен еще не закончился — КИМ публикуется после конца |
+| живой экран: нет аномалий, «сводка старше 120 с», сводка не меняется | раздел «Живой экран» в README |
 
 Вопросы по данным и витринам — разработчику пайплайнов.
