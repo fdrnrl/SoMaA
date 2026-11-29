@@ -1,6 +1,6 @@
 {
   "url": "http://localhost:8501",
-  "runtime": "/home/dima/SoMaA-local",
+  "runtime": "Linux-копия стенда",
   "screens": [
     {
       "page": "distribution",

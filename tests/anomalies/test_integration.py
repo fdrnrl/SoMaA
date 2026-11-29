@@ -1,7 +1,7 @@
 """Интеграционные тесты на тестовых наборах (T-07, T-13, T-19, T-30-подобные, T-41, T-52, T-55, T-57, T-63, T-70).
 
 Путь к набору — переменная окружения SMA_DATA (папка с small/ и medium/), по умолчанию
-./Тестовые_данные_СМА_v2. Без набора тесты пропускаются.
+data/generated (make gen-small, make gen-medium). Без набора тесты пропускаются.
 """
 import csv
 import io
@@ -20,10 +20,18 @@ from sma.sma_anomalies.check_key import check_dataset
 from sma.sma_anomalies.loader import load_exam
 from sma.sma_anomalies.runlog import Scheduler, exam_is_complete
 
-DATA = os.environ.get("SMA_DATA", "Тестовые_данные_СМА_v2")
+DATA = os.environ.get("SMA_DATA", "data/generated")
 
 
-class Skip(Exception):
+try:  # под pytest «нет набора» — пропуск, а не падение
+    from pytest import skip as _pytest_skip
+
+    _SkipBase = _pytest_skip.Exception
+except ImportError:  # tests/anomalies/run_tests.py без pytest узнает Skip по имени класса
+    _SkipBase = Exception
+
+
+class Skip(_SkipBase):
     pass
 
 

@@ -25,8 +25,8 @@ make rules                                                         # расче�
 .venv/bin/python -m sma.sma_anomalies.check_key data/generated/medium   # сверка с ключом набора (T-63)
 make test ARGS="tests/anomalies -q"                                # тесты модуля
 ```
-Тестам интеграции нужен набор: `SMA_DATA=путь/к/папке` с `small/` и `medium/` внутри
-(например, `data/generated`); нет набора — тесты пропускаются.
+Тестам интеграции нужны наборы `small/` и `medium/` в папке `data/generated` (`make gen-small`,
+`make gen-medium`) или в папке из переменной `SMA_DATA`; нет набора — тесты пропускаются.
 
 Результат запуска (`results/medium`, `results/small`): `anomalies.csv` (раздел 7.2), `schools.csv` (7.4), `groups.csv` (7.3),
 `details.csv` (состав групп А2), `run-log.jsonl` (журнал запуска с параметрами таблицы 13, NFR-24).

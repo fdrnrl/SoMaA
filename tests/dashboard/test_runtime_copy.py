@@ -2,6 +2,7 @@
 
 import io
 import json
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -11,6 +12,8 @@ from unittest.mock import patch
 from dashboard.deploy.prepare_runtime import prepare
 
 
+@unittest.skipUnless(sys.platform.startswith("linux"),
+                     "prepare_runtime.py копирует проект в Linux-копию и работает только в Linux")
 class RuntimeCopyTests(unittest.TestCase):
     def test_local_credentials_are_excluded_from_runtime_and_manifest(self):
         with tempfile.TemporaryDirectory() as folder:

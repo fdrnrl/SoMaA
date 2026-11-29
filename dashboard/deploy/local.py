@@ -9,7 +9,8 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-RUNTIME = "/home/dima/SoMaA-local"
+# Linux-копия проекта в Ubuntu (WSL). Другой путь — переменная окружения SOMAA_LOCAL_RUNTIME.
+RUNTIME = os.environ.get("SOMAA_LOCAL_RUNTIME", "/home/dima/SoMaA-local")
 URL = "http://localhost:8501"
 
 
