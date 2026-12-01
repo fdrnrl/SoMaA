@@ -1,4 +1,16 @@
 team,repo_url,tz_date,tz_done,prototype_date,prototype_done
-ПРИМЕР Команда 1,https://github.com/owner/repo1,2026-11-16,да,2026-11-23,нет
-ПРИМЕР Команда 2,https://github.com/owner/repo2,2026-11-16,нет,2026-11-23,нет
-ПРИМЕР Команда 3,https://github.com/owner/repo3,2026-11-16,да,2026-11-23,нет
+Информ-аналитический центр 0.3 (Надзор),https://github.com/fdrnrl/SoMaA,2026-10-10,да,2026-11-14,да
+Эксплуатации 0.4 (Надзор),,2026-10-10,да,2026-11-14,да
+Frontend 1.3 (Белочки),https://github.com/MironKorsun/MAI_IT-Projects_Team_1,2026-10-10,да,2026-11-07,да
+Разработка КИМ 1.1 (Белочки),https://github.com/MortemAdVos/razrabotkaKIMEGE,2026-10-10,да,2026-11-07,да
+Аналитическое обеспечение 1.2 (Белочки),https://github.com/enaupka/KimEge-analytics,2026-10-10,да,2026-11-14,да
+Backend 1.4 (Белочки),https://github.com/MironKorsun/MAI_IT-Projects_Team_1,2026-10-10,да,2026-11-07,да
+Разработка КИМ 2.1 (KIM Team),https://github.com/alkksandradodonova681-png/oge-kim-project,2026-10-10,да,2026-11-14,да
+Аналитическое обеспечение 2.2 (KIM Team),,2026-10-10,нет,,нет
+Frontend 2.3 (KIM Team),https://github.com/vovavosaratov-hash/OGE-FRONTEND,2026-10-10,да,2026-11-14,да
+Backend 2.4 (НИГ «Изумруд»),https://github.com/Yaroslav-lab1/oge-backend,2026-10-10,да,2026-11-14,да
+НИКО 3.1 (NIKO.hub),https://github.com/sgxtgr/niko.hub,2026-10-10,да,2026-11-14,да
+Мониторинг состояния КИМ 7.1 (Discloude),https://github.com/M-Vladislav/CMM-Monitoring-Platform,2026-10-10,да,2026-11-21,да
+ВПР 4.1 (Выжившие после релиза),https://github.com/IvanBobr/VPR_Desctop,2026-10-10,да,2026-11-14,да
+ЕГЭ-Flow 5.1 (Арбуз),https://github.com/s-saasha/ege-flow-sandbox,2026-10-10,да,2026-11-21,да
+fitness-app 8.1 (python-fitness-watsapp),https://github.com/Babken349/fitneess-app,2026-10-10,да,2026-11-14,да
