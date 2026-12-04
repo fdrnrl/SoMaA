@@ -1,5 +1,8 @@
 # Проверки дашборда — 12.11.2026
 
+Полный прогон проекта 04.12.2026 завершился результатом 860/860. Ниже сохранены результаты предыдущих этапов с их датами и областью проверки. Имена файлов в `tests/dashboard/artifacts/` относятся к локальным архивам тех прогонов. Для повторного запуска используйте [текущую инструкцию](../README.md#полный-прогон-тестов).
+
+
 Позднее выполнено [локальное развертывание](deploy/README.md)
 на localhost:8501 с отдельной PostgreSQL и реальным входом. Чтение витрин, восемь
 маршрутов и ограничение прав проверены: [verification.json](deploy/verification.json).
@@ -20,7 +23,7 @@ Ruff для dashboard/ и tests/dashboard/ — без замечаний. Бол
 Отдельно проверены форма входа через AppTest рабочего приложения, отказ сеанса
 удаленного аккаунта через настоящую БД, HTTP health=200 и отсутствие обоих файлов
 с паролем. В локальной app.users осталось 0 аккаунтов.
-Результат: [bcrypt-verification.json](../tests/dashboard/artifacts/bcrypt-verification.json).
+Результат: bcrypt-verification.json (`tests/dashboard/artifacts/bcrypt-verification.json`).
 
 Позднее создан новый аккаунт администратора с bcrypt. Вход через настоящую форму
 Streamlit проверен; счетчик ошибок обнулен после успеха. Локальная папка dashboard/.local/
@@ -40,9 +43,9 @@ Ruff dashboard/ и tests/dashboard/ — без замечаний. Больши�
 В отдельной локальной синтетической PostgreSQL для ЕГЭ/02: 408 участников,
 среднее 9,811274509803921, медиана 9, мода 6. Среднее и медиана совпали с отдельными
 avg/percentile_cont в одном снимке БД. График отрисован в PNG и осмотрен без браузера.
-Результаты: [тесты](../tests/dashboard/artifacts/distribution-tests.xml),
-[сверка с БД](../tests/dashboard/artifacts/distribution-verification.json),
-[график](../tests/dashboard/artifacts/distribution-updated.png).
+Результаты: тесты (`tests/dashboard/artifacts/distribution-tests.xml`),
+сверка с БД (`tests/dashboard/artifacts/distribution-verification.json`),
+график (`tests/dashboard/artifacts/distribution-updated.png`).
 Браузерная приемка компоновки в эти проверки не входит.
 Проверенные файлы применены в Linux-копии; совпадение исходников подтверждено SHA-256.
 Перезапущен только процесс Streamlit, HTTP health=200. БД и остальные сервисы не менялись.
@@ -65,7 +68,7 @@ avg/percentile_cont в одном снимке БД. График отрисов
 повторные проверки, включая 10 passed за 8,67 с после исправления длинной подписи.
 Ruff чистый. Шесть графиков отрисованы на локальной синтетической БД и осмотрены.
 Итог и ссылки на исходные результаты запусков:
-[adaptive-charts-verification.json](../tests/dashboard/artifacts/adaptive-charts-verification.json).
+adaptive-charts-verification.json (`tests/dashboard/artifacts/adaptive-charts-verification.json`).
 Это не приемка в браузере или полная интеграционная приемка. Браузер не использовался.
 В Linux-копию перенесены 11 файлов, совпадение подтверждено SHA-256. Перезапущен только
 Streamlit, health=200; все шесть графиков повторно отрисованы из рабочей копии на БД.
@@ -88,11 +91,11 @@ Streamlit, health=200; все шесть графиков повторно от�
 
 ## Результаты
 
-- [Свой прогон и покрытие](../tests/dashboard/artifacts/dashboard-tests.txt).
-- [Машиночитаемое покрытие](../tests/dashboard/artifacts/coverage.json).
-- [Остальные автономные тесты](../tests/dashboard/artifacts/project-tests.txt).
-- [Chrome: размеры, контраст и скачивания](../tests/dashboard/artifacts/browser/browser-report.json).
-- [Подготовка large: путь, SHA-256, численность](../tests/dashboard/artifacts/large-preparation.json).
+- Свой прогон и покрытие (`tests/dashboard/artifacts/dashboard-tests.txt`).
+- Машиночитаемое покрытие (`tests/dashboard/artifacts/coverage.json`).
+- Остальные автономные тесты (`tests/dashboard/artifacts/project-tests.txt`).
+- Chrome: размеры, контраст и скачивания (`tests/dashboard/artifacts/browser/browser-report.json`).
+- Подготовка large: путь, SHA-256, численность (`tests/dashboard/artifacts/large-preparation.json`).
 
 Снимки и скачанные `demo_*.csv` находятся в tests/dashboard/artifacts/browser.
 Большой набор хранится во временной папке; путь и хеш манифеста записаны в отчете

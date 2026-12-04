@@ -1,6 +1,18 @@
 # Все команды проекта. Запуск: make <команда>, например make test.
 
 PYTHON ?= .venv/bin/python
+.DEFAULT_GOAL := install
+
+# Локальная интеграция с backend команды ОГЭ в Ubuntu/WSL2.
+OGE_BACKEND ?= $(HOME)/SoMaA-oge-backend
+export OGE_BACKEND
+.PHONY: oge-up oge-load oge-down
+oge-up oge-load oge-down:
+	@bash scripts/oge-local.sh $(@:oge-%=%) "$(PYTHON)"
+
+.PHONY: niko-load
+niko-load:
+	@bash scripts/niko-load.sh "$(PYTHON)"
 
 # Команды на этом компьютере подключаются к базе через открытый порт localhost:5432.
 # В контейнерах адрес базы — db (из .env); в CI — postgres (из .gitlab-ci.yml).

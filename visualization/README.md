@@ -19,10 +19,13 @@
 - `test_viz_teams.py` — страница «Команды» без сети (подставной ответ GitHub, кэш при обрыве связи).
 
 ## Запуск
+
+Команды выполняются из корня СоМаА в Ubuntu после `make install`. Для графиков результатов ОГЭ и НИКО откройте [основной дашборд](../dashboard/README.md#стенд-огэ-и-нико).
+
 ```bash
 make test ARGS="tests/visualization -q"      # только эти тесты; базу для них запускать не нужно
 make lint
-streamlit run visualization/teams_app.py     # страница «Команды»
+make teams                                   # страница «Команды»
 ```
 Токен GitHub нужен только закрытым репозиториям: `export GITHUB_TOKEN=...` (в файлы не писать).
 

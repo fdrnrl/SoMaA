@@ -241,6 +241,7 @@ def rule_p1(answers: pd.DataFrame, sessions: pd.DataFrame) -> list[dict]:
                     "variant_id": inside[0][5],
                     "participant_ids": members,
                     "min_p_value": min(pair[3] for pair in inside),
+                    "suspicious_pairs": len(inside),
                 }
             )
     return groups
@@ -257,7 +258,9 @@ def rule_p2(answers: pd.DataFrame, sessions: pd.DataFrame) -> pd.DataFrame:
     data = final_answers(answers, sessions)
     rows = []
     for (exam_type, _variant), part in data.groupby(["exam_type", "variant_id"]):
-        shares = part.groupby("task_number")["is_correct"].mean().sort_values(ascending=False)
+        # При равной доле верных более легким считается задание с меньшим номером.
+        shares = part.groupby("task_number", sort=True)["is_correct"].mean()
+        shares = shares.sort_values(ascending=False, kind="stable")
         order = list(shares.index)
         for participant, own in part.groupby("participant_id"):
             solved = own.set_index("task_number")["is_correct"].reindex(order, fill_value=False)
@@ -342,3 +345,27 @@ def rule_p4(sessions: pd.DataFrame, thresholds: dict[str, int]) -> pd.DataFrame:
                          row["z4a"], row["z4b"]))  # fmt: skip
     columns = ["exam_type", "subject_code", "school_code", "sd", "share_window", "z4a", "z4b"]
     return pd.DataFrame(rows, columns=columns)
+
+
+def school_reference(sessions, groups, p2, p3, p4) -> list[dict]:
+    """Эталон для T-52 по одному экзамену и предмету генератора."""
+    if p4.empty:
+        return []
+    done = final_sessions(sessions)
+    members = {pid for group in groups for pid in group["participant_ids"]}
+    scores = p4.set_index("school_code")[["sd", "share_window"]].rename(
+        columns={"sd": "P4a", "share_window": "P4b"}
+    )
+    scores["P1"] = done["participant_id"].isin(members).groupby(done["school_code"]).mean()
+    people = p2.merge(done[["participant_id", "school_code"]], on="participant_id")
+    scores["P2"] = people.groupby("school_code")["g_star"].median()
+    scores["P3"] = p3.set_index("school_code")["p3"] * 100  # процентные пункты
+    scores = scores.fillna(0.0)
+    counts = done.groupby("school_code").size().reindex(scores.index)
+    adjusted = scores.apply(robust_z).mul(counts / (counts + SHRINK_K), axis=0)
+    adjusted["P4a"] *= -1
+    return [
+        {"school_code": school, **row.to_dict(), "z_adj": adjusted.loc[school].to_dict(),
+         "index": float(adjusted.loc[school].mean())}
+        for school, row in scores.iterrows()
+    ]

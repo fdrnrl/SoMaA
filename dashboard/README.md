@@ -1,5 +1,24 @@
 # Слой чтения дашборда
 
+## Стенд ОГЭ и НИКО
+
+Сначала выполните `make oge-up` и `make niko-load` в корне проекта в Ubuntu. Затем откройте отдельный терминал Ubuntu и выберите ту же базу для Streamlit и расчёта:
+
+```bash
+cd ~/SoMaA-tests
+source "${XDG_STATE_HOME:-$HOME/.local/state}/somaa-oge/env"
+export SMA_APP_PASSWORD SMA_READER_PASSWORD
+export SMA_DB_HOST=127.0.0.1 SMA_DB_PORT=15439 POSTGRES_DB=somaa_oge
+export SMA_DASHBOARD_SYNTHETIC=true
+# Один раз на новой БД, если ещё нет администратора:
+.venv/bin/python -m dashboard.manage_users bootstrap-admin --login admin
+make rules
+make dashboard
+```
+
+Откройте показанный Streamlit локальный адрес (обычно http://localhost:8501), войдите и выберите НИКО. Пароль администратора задаётся интерактивно. Остановить интерфейс можно через Ctrl+C. Подготовка стенда и запуск тестов описаны в [корневом руководстве](../README.md).
+
+
 Запуск: `make dashboard` → http://localhost:8501 (как подготовить базу — в README проекта).
 [Локальный стенд в Ubuntu/WSL с запуском из Windows](deploy/README.md). Ниже — описание реализации.
 

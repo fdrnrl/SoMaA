@@ -1,0 +1,17 @@
+platforms:
+  - exam_type: OGE
+    source: api
+    base_url: http://127.0.0.1:8011
+    token_env: OGE_API_TOKEN
+    paged_live_status: true
+    enabled: true
+
+intervals_sec:
+  facts: 60
+  live_status: 30
+  kim_scales: 600
+  dictionaries: 3600
+min_gap_per_endpoint_sec: 10
+request_timeout_sec: 30
+since_overlap_sec: 5
+initial_since: "1970-01-01T00:00:00+00:00"

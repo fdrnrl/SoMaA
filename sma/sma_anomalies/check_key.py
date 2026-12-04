@@ -19,6 +19,27 @@ def check_exam(exam: str, key: dict, res: dict, data) -> list[tuple[str, bool, s
     an, sch, grp, p2 = res["anomalies"], res["schools"], res["groups"], res["participants"]
     a = lambda rule: an[an["rule"] == rule] if len(an) else an
 
+    # Те же фоновые участники и школы, что в самопроверке генератора (раздел 10.9).
+    entries = key["planted"] + key["decoys"]
+    school_rules = {"A1", "P3", "P4a", "P4b"}
+    whole_schools = {p["school_code"] for p in key["planted"] if p["rule"] in school_rules}
+    marked_schools = whole_schools | {
+        p["school_code"] for p in key["planted"] if p["rule"] in {"A2", "P1"}
+    }
+    marked_schools.update(p["school_code"] for p in key["decoys"] if p["kind"] == "A2_blank")
+    marked_people = set(data.sessions.loc[
+        data.sessions["school_code"].isin(whole_schools), "participant_id"
+    ])
+    for p in entries:
+        if p.get("participant_id"):
+            marked_people.add(p["participant_id"])
+        marked_people.update(p.get("participant_ids", []))
+
+    def leads(frame, id_col, metric, target, marked):
+        own = frame.loc[frame[id_col] == target, metric]
+        background = frame.loc[~frame[id_col].isin(marked), metric]
+        return not own.empty and (background.empty or own.iloc[0] >= background.max())
+
     for p in key["planted"]:
         r = p["rule"]
         if r == "A1":
@@ -36,14 +57,14 @@ def check_exam(exam: str, key: dict, res: dict, data) -> list[tuple[str, bool, s
             ok = len(grp) and any(want <= set(x.split(",")) for x in grp["participant_ids"])
             out.append((f"{exam} П1 школа {p['school_code']}", bool(ok), "группа найдена" if ok else "НЕ найдена"))
         elif r == "P2":
-            top = p2.sort_values("g_star", ascending=False).iloc[0]["participant_id"]
-            ok = top == p["participant_id"]
-            out.append((f"{exam} П2 {p['participant_id']}", ok, "наибольший G*" if ok else f"наибольший у {top}"))
+            ok = leads(p2, "participant_id", "g_star", p["participant_id"], marked_people)
+            message = "G* не ниже фонового максимума" if ok else "не подтверждено"
+            out.append((f"{exam} П2 {p['participant_id']}", ok, message))
         elif r in ("P3", "P4a", "P4b"):
-            col = {"P3": "z3", "P4a": "z4a", "P4b": "z4b"}[r]
-            top = sch.sort_values(col, ascending=False).iloc[0]["school_code"]
-            ok = top == p["school_code"]
-            out.append((f"{exam} {r} школа {p['school_code']}", ok, f"наибольшая z′ ({col})" if ok else f"наибольшая у {top}"))
+            col = {"P3": "p3", "P4a": "z4a", "P4b": "z4b"}[r]
+            ok = leads(sch, "school_code", col, p["school_code"], marked_schools)
+            message = f"{col} не ниже фонового максимума" if ok else "не подтверждено"
+            out.append((f"{exam} {r} школа {p['school_code']}", ok, message))
     for d in key["decoys"]:
         k = d["kind"]
         if k == "A2_blank":

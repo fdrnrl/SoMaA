@@ -166,8 +166,11 @@ class ApiSource:
         token: str,
         timeout_sec: float = 30,
         page_size: int = PAGE_SIZE,
+        *,
+        paged_live_status: bool = False,
     ):
         self.base_url = base_url.rstrip("/")
+        self.paged_live_status = paged_live_status
         self.timeout_sec = timeout_sec
         self.page_size = page_size
         self.session = requests.Session()
@@ -200,6 +203,13 @@ class ApiSource:
         except ValueError as error:
             raise FetchError("bad_json", f"{url}: ответ не JSON", 200) from error
         try:
+            if self.paged_live_status and endpoint == LIVE_STATUS and isinstance(data, dict):
+                if "items" in data:
+                    items = data["items"]
+                    if (data.get("page") != 1 or data.get("total_pages") != 1
+                            or not isinstance(items, list) or len(items) != 1):
+                        raise FetchError("no_wrapper", f"{url}: ожидалась одна сводка ОГЭ")
+                    data = items[0]
             items, got_page, total_pages = unwrap_page(data, endpoint, url)
         except FetchError as error:
             error.http_status = 200

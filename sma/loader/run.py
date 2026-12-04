@@ -113,7 +113,10 @@ def make_source(
         token = os.environ.get(platform["token_env"], "")
         if not token:
             raise SystemExit(f"Не задан токен {platform['token_env']} в .env")
-        return ApiSource(base_url, token, timeout_sec=config["request_timeout_sec"])
+        return ApiSource(
+            base_url, token, timeout_sec=config["request_timeout_sec"],
+            paged_live_status=platform.get("paged_live_status", False),
+        )
     raise SystemExit(f"Неизвестный источник {platform['source']!r} в config/platforms.yaml")
 
 

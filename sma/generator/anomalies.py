@@ -312,7 +312,8 @@ def self_check(records: dict[str, list[dict]], exam: ExamConfig, plan: Plan) -> 
     a1_found = set(a1.loc[a1["anomaly"], "school_code"])
     a2_found = [set(group["participant_ids"]) for group in rules.rule_a2(answers, sessions)]
     a3_found = set(rules.rule_a3(frames["proctoring-events"])["participant_id"])
-    p1_found = [set(group["participant_ids"]) for group in rules.rule_p1(answers, sessions)]
+    p1_groups = rules.rule_p1(answers, sessions)
+    p1_found = [set(group["participant_ids"]) for group in p1_groups]
     p2 = rules.rule_p2(answers, sessions)
     p3 = rules.rule_p3(answers, sessions)
     p4 = rules.rule_p4(sessions, {exam.exam_type: exam.threshold_score})
@@ -435,6 +436,8 @@ def self_check(records: dict[str, list[dict]], exam: ExamConfig, plan: Plan) -> 
     extras = len(a1_found - set(plan.a1_schools)) + len(p1_extra)
 
     reference_check = {
+        "schools": rules.school_reference(sessions, p1_groups, p2, p3, p4),
+        "P1_suspicious_pairs": sum(group["suspicious_pairs"] for group in p1_groups),
         "A1": sorted(a1_found),
         "A2": [sorted(found) for found in a2_found],
         "A3": sorted(a3_found),

@@ -7,12 +7,14 @@ import csv
 import io
 import json
 import os
-import subprocess
-import sys
 import tempfile
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pandas as pd
+
+from sma.generator.writer import write_endpoint
+from sma.mockapi.timeline import load_timelines
 
 from sma.sma_anomalies import Params, run_dataset
 from sma.sma_anomalies.analysis import analyze_platform
@@ -65,8 +67,8 @@ def test_matches_reference_values_t52():
                      (r.z1, x["z_adj"]["P1"]), (r.z2, x["z_adj"]["P2"]), (r.z3, x["z_adj"]["P3"]),
                      (r.z4a, x["z_adj"]["P4a"]), (r.z4b, x["z_adj"]["P4b"]), (r["index"], x["index"])]
             assert all(abs(a - b) <= 0.011 for a, b in pairs), (exam, r["school_code"])
-        got = {frozenset(g.split(",")) for g in res["groups"]["participant_ids"]}
-        assert got == {frozenset(g["participant_ids"]) for g in key["exams"][exam]["reference_check"]["P1_groups"]}
+        got = {frozenset(g.split(",")) for g in res["groups"].get("participant_ids", [])}
+        assert got == {frozenset(ids) for ids in key["exams"][exam]["reference_check"]["P1_groups"]}
         assert int(res["pairs"]["suspicious"].sum()) == key["exams"][exam]["reference_check"]["P1_suspicious_pairs"]
 
 
@@ -123,15 +125,14 @@ def test_scheduler_ten_minute_runs_and_final_run_t41():
 def test_pending_snapshot_after_exam_has_no_final_results_t70():
     """Снимок «сразу после экзамена» (все оценки pending): итоговых результатов нет, анализ их не использует."""
     root = _need(os.path.join(DATA, "medium", "oge"))
-    script = os.path.join(DATA, "make_snapshot.py")
-    if not os.path.exists(script):
-        raise Skip("нет make_snapshot.py")
+    moment = datetime.fromisoformat("2026-12-05T14:10:00+03:00")
     with tempfile.TemporaryDirectory() as snap:
-        subprocess.run([sys.executable, script, root, "2026-12-05T14:10:00+03:00", snap], check=True,
-                       capture_output=True)
+        for endpoint, timeline in load_timelines(Path(root)).items():
+            write_endpoint(Path(snap), endpoint, list(timeline.visible(moment).values()))
         d = load_exam(snap, "OGE")
         assert (d.sessions["result_status"] == "pending").any()
         res = analyze_platform(d)
         n_final = ((d.sessions["status"] == "finished") & d.sessions["result_status"].isin(["final", "appeal_changed"])).sum()
-        assert res["schools"].empty or res["schools"]["participants"].sum() <= n_final
+        assert n_final == 0
+        assert res["schools"].empty
         assert res["anomalies"].empty or "A1" not in set(res["anomalies"]["rule"])
