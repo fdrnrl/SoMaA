@@ -127,6 +127,13 @@ class DemoData:
     def freshness(self):
         return []
 
+    def live_progress(self):
+        return [{"exam_type": exam, "sessions": len(rows),
+                 "finalized": len(self._final(rows)),
+                 "awaiting_results": sum(r["status"] == "finished"
+                                         and r["result_status"] == "pending" for r in rows)}
+                for exam in EXAMS if (rows := self._sessions(exam))]
+
     def _scores(self, exam_type, subject_code):
         sessions = self._sessions(exam_type, subject_code)
         if any(r["status"] == "finished" and r["result_status"] == "pending" for r in sessions):

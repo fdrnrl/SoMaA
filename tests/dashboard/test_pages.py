@@ -11,6 +11,33 @@ from dashboard.pages import _common, analysis, live
 
 
 class PresentationTests(unittest.TestCase):
+    def test_school_zero_requires_evidence_and_never_uses_another_exam(self):
+        run = {"scope": [{"exam_type": "EGE"}]}
+        counts = {"rows": [{"exam_type": "EGE", "schools": 0,
+                            "evaluated_schools": 3}], "error": None}
+        self.assertEqual(presentation.live_school_state("EGE", run, counts)[0], 0)
+        self.assertEqual(presentation.live_school_state("VPR", run, counts)[0], "—")
+        self.assertEqual(presentation.live_school_state("EGE", run,
+                                                       {"rows": [], "error": None})[0], "—")
+        legacy = {"rows": [{"exam_type": "EGE", "schools": 0}], "error": None}
+        self.assertEqual(presentation.live_school_state("EGE", {}, legacy)[0], "—")
+
+    def test_pending_school_state_does_not_discard_saved_historical_count(self):
+        progress = {"finalized": 0, "awaiting_results": 10}
+        run = {"scope": [{"exam_type": "EGE"}]}
+        counts = {"rows": [{"exam_type": "EGE", "schools": 2}], "error": None}
+        self.assertEqual(presentation.live_school_state("EGE", run, counts, progress)[0], 2)
+        empty = {"rows": [], "error": None}
+        self.assertIn("Ожидаются", presentation.live_school_state("EGE", run, empty, progress)[1])
+
+    def test_anomaly_zero_without_calculation_is_unknown_and_pending_a1_is_explained(self):
+        self.assertEqual(presentation.live_rule_state("A2", {}, None)[0], "—")
+        self.assertEqual(presentation.live_rule_state("A2", {}, {"run_id": 1})[0], 0)
+        value, note = presentation.live_rule_state("A1", {}, {"run_id": 1},
+                                                    {"finalized": 0, "awaiting_results": 10})
+        self.assertEqual(value, "—")
+        self.assertIn("окончательные результаты", note)
+
     def variants(self, *shares):
         return [{"exam_type": "EGE", "subject_code": "02", "task_number": 1,
                  "variant_id": str(i), "share_score": s, "participants": 10,
@@ -75,6 +102,15 @@ class PresentationTests(unittest.TestCase):
         self.assertTrue(presentation.is_delayed(row("live-status", 121), NOW))
         self.assertFalse(presentation.is_delayed(
             {"endpoint": "answers", "lag_sec": None, "last_ok_at": None}, NOW))
+
+    def test_dictionary_poll_age_does_not_trigger_operational_delay_policy(self):
+        facts = {"endpoint": "sessions", "lag_sec": 121}
+        unknown = {"endpoint": "live-status", "lag_sec": None}
+        dictionaries = [{"endpoint": name, "lag_sec": 3500}
+                        for name in ("dictionaries/kim", "dictionaries/scales",
+                                     "dictionaries/regions", "dictionaries/subjects")]
+        self.assertEqual(presentation.operational_sources([*dictionaries, facts, unknown]),
+                         [facts, unknown])
 
 
 class GeometryTests(unittest.TestCase):

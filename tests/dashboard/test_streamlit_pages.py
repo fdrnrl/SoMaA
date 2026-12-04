@@ -35,7 +35,8 @@ else:
     if st.session_state.get("_test_analytics"):
         from unittest.mock import patch
         from test_streamlit_pages import SavedAnalytics
-        reader = SavedAnalytics(st.session_state.get("_test_empty", False))
+        reader = SavedAnalytics(st.session_state.get("_test_empty", False),
+                                st.session_state.get("_test_live_case", "default"))
         def read(key, loader, **kwargs):
             return {"data": loader(reader), "source": {"note": "Тестовая аналитика"}}
         with patch("dashboard.data.read_page", side_effect=read), \
@@ -52,14 +53,19 @@ else:
 class SavedAnalytics:
     """Минимальные сохраненные результаты для проверки UI; не ключ из генератора."""
 
-    def __init__(self, empty=False):
+    def __init__(self, empty=False, live_case="default"):
         self.empty = empty
+        self.live_case = live_case
 
     def analysis_runs(self):
         from test_auth import NOW
 
-        return [{"run_id": 7, "started_at": NOW, "finished_at": NOW,
-                 "params": {"exam_type": "EGE", "subject_code": "02", "threshold": 2}}]
+        if self.live_case == "missing":
+            return []
+        run = {"run_id": 7, "started_at": NOW, "finished_at": NOW, "data_as_of": NOW,
+               "scope": [{"exam_type": "EGE", "subject_code": "02"}],
+               "params": {"exam_type": "EGE", "subject_code": "02", "threshold": 2}}
+        return [dict(run, run_id=8), run] if self.live_case == "newer" else [run]
 
     def completed_run(self, run):
         assert run == 7
@@ -104,9 +110,20 @@ class SavedAnalytics:
     def freshness(self):
         return []
 
+    def live_progress(self):
+        return [{"exam_type": exam, "sessions": 16,
+                 "finalized": 0 if self.live_case == "pending" else 10,
+                 "awaiting_results": 10 if self.live_case == "pending" else 0}
+                for exam in data.EXAMS]
+
     def school_counts(self, run):
-        assert run == 7
-        return [{"exam_type": "EGE", "schools": 1}]
+        if self.live_case == "error":
+            raise data.DataUnavailable("Не удалось прочитать согласованную витрину.")
+        if self.live_case == "pending":
+            return []
+        assert run in (7, 8)
+        return [{"exam_type": "EGE", "schools": 0 if self.live_case == "zero" else run - 6,
+                 "evaluated_schools": 3}]
 
 
 @unittest.skipUnless(HAS_STREAMLIT, "Streamlit/matplotlib не установлены в окружении проверки")
@@ -316,6 +333,38 @@ class StreamlitPageTests(unittest.TestCase):
         self.assert_no_exception(app)
         counts = [m.value for m in app.metric if m.label == "Школы в перечне"]
         self.assertEqual(counts, ["1", "—", "—", "—"])
+
+    def test_live_distinguishes_known_zero_pending_missing_and_error(self):
+        for case, expected, message in (
+            ("zero", "0", "Школ для дополнительной проверки нет"),
+            ("pending", "—", "Ожидаются окончательные результаты"),
+            ("missing", "—", "Расчет школ еще не выполнен"),
+            ("error", "—", "Не удалось получить результаты расчета школ"),
+        ):
+            with self.subTest(case=case):
+                app = self.make_app("live")
+                app.session_state["_test_analytics"] = True
+                app.session_state["_test_live_case"] = case
+                app.run()
+                self.assert_no_exception(app)
+                self.assertEqual([m.value for m in app.metric
+                                  if m.label == "Школы в перечне"][0], expected)
+                text = [m.value for kind in (app.caption, app.info, app.warning) for m in kind]
+                self.assertTrue(any(message in value for value in text), text)
+
+    def test_live_automatically_follows_latest_run_but_preserves_history_selection(self):
+        app = self.make_app("live")
+        app.session_state["_test_analytics"] = True
+        app.run()
+        self.assert_no_exception(app)
+        self.assertEqual(app.selectbox(key="live_run").value, "latest")
+        app.session_state["_test_live_case"] = "newer"
+        app.run()
+        self.assert_no_exception(app)
+        self.assertEqual([m.value for m in app.metric if m.label == "Школы в перечне"][0], "2")
+        app.selectbox(key="live_run").select(7).run()
+        self.assert_no_exception(app)
+        self.assertEqual([m.value for m in app.metric if m.label == "Школы в перечне"][0], "1")
 
     def test_anomaly_download_button_carries_the_displayed_csv(self):
         import csv

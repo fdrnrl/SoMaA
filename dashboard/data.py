@@ -202,6 +202,17 @@ class MartData:
             "last_successful_load_at, anomalies_by_rule FROM mart.live ORDER BY exam_type"
         )
 
+    def live_progress(self):
+        """Состояние проверки работ; сдача работы не означает публикацию балла."""
+        return self._read(
+            "SELECT exam_type, count(*) AS sessions, "
+            "count(*) FILTER (WHERE status = 'finished' AND result_status "
+            "IN ('final', 'appeal_changed')) AS finalized, "
+            "count(*) FILTER (WHERE status = 'finished' AND result_status = 'pending') "
+            "AS awaiting_results FROM mart.sessions_current "
+            "GROUP BY exam_type ORDER BY exam_type"
+        )
+
     def freshness(self):
         return self._read(
             "SELECT platform, endpoint, last_ok_at, last_error_at, last_error_reason, lag_sec "
@@ -234,7 +245,8 @@ class MartData:
 
     def analysis_runs(self):
         return self._read(
-            "SELECT run_id, started_at, finished_at, params FROM " + self._source("runs")
+            "SELECT run_id, started_at, finished_at, data_as_of, scope, params FROM "
+            + self._source("runs")
             + " WHERE finished_at IS NOT NULL ORDER BY finished_at DESC, run_id DESC"
         )
 
@@ -242,7 +254,8 @@ class MartData:
         if isinstance(run_id, bool) or not isinstance(run_id, int) or run_id < 1:
             raise ValueError("Нужен идентификатор выбранного запуска")
         rows = self._read(
-            "SELECT run_id, started_at, finished_at, params FROM " + self._source("runs")
+            "SELECT run_id, started_at, finished_at, data_as_of, scope, params FROM "
+            + self._source("runs")
             + " WHERE run_id = %s AND finished_at IS NOT NULL", (run_id,),
         )
         if not rows:
@@ -273,8 +286,9 @@ class MartData:
     def school_counts(self, run_id):
         self.completed_run(run_id)
         return self._read(
-            "SELECT exam_type, count(DISTINCT school_code) AS schools FROM "
-            + self._source("schools") + " WHERE run_id = %s AND in_list IS TRUE "
+            "SELECT exam_type, count(DISTINCT school_code) FILTER (WHERE in_list IS TRUE) "
+            "AS schools, count(DISTINCT school_code) AS evaluated_schools FROM "
+            + self._source("schools") + " WHERE run_id = %s "
             "GROUP BY exam_type ORDER BY exam_type", (run_id,),
         )
 

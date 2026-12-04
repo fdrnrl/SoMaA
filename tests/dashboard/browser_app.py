@@ -23,6 +23,7 @@ class BrowserData(DemoData):
     school_list = SavedAnalytics.school_list
     school_counts = SavedAnalytics.school_counts
     empty = False
+    live_case = "default"
 
 
 def read_test_page(key, loader, *, mode="database", **kwargs):

@@ -161,6 +161,19 @@ class QueryTests(unittest.TestCase):
         connection = Connection([RUN], [])
         data.MartData(connection, SOURCES).school_counts(7)
         self.assertIn("count(DISTINCT school_code)", connection.queries[1][0])
+        self.assertIn("FILTER (WHERE in_list IS TRUE)", connection.queries[1][0])
+        self.assertIn("AS evaluated_schools", connection.queries[1][0])
+        self.assertNotIn("AND in_list IS TRUE", connection.queries[1][0])
+
+    def test_live_progress_counts_only_finished_final_results(self):
+        connection = Connection([])
+        data.MartData(connection).live_progress()
+        sql, params = connection.queries[0]
+        self.assertIn("FROM mart.sessions_current", sql)
+        self.assertIn("status = 'finished'", sql)
+        self.assertIn("IN ('final', 'appeal_changed')", sql)
+        self.assertIn("AS awaiting_results", sql)
+        self.assertEqual(params, ())
 
     def test_query_errors_do_not_expose_connection_details(self):
         with self.assertRaises(data.DataUnavailable) as caught:

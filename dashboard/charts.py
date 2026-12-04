@@ -263,9 +263,10 @@ def freshness_delays(rows):
             ax.text(0.02, index, "Нет времени загрузки", va="center",
                     transform=ax.get_yaxis_transform(), color="#555555")
     valid = [value for value in values if math.isfinite(value)]
-    ax.set(yticks=range(len(rows)), yticklabels=labels, xlabel="Задержка, с",
+    ax.set(yticks=range(len(rows)), yticklabels=labels,
+           xlabel="Время с последней успешной загрузки, с",
            xlim=(min([0, *valid]) * 1.1, max([120, *valid]) * 1.1))
-    ax.axvline(120, color=COLORS[3], linestyle="--", label="Порог: 120 с")
+    ax.axvline(120, color=COLORS[3], linestyle="--", label="Оперативные данные: 120 с")
     ax.invert_yaxis()
     ax.legend(loc="lower left", bbox_to_anchor=(0, 1.01), frameon=False)
     return result

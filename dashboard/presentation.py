@@ -11,6 +11,56 @@ RULE_NAMES = {"A1": "А1 · Аномальный результат школы",
               "A2": "А2 · Совпадение ответов", "A3": "А3 · События прокторинга"}
 
 
+def run_covers_exam(run, exam):
+    """None — старый источник без области расчета; пустая область не означает все экзамены."""
+    if run is None:
+        return None
+    scope = run.get("scope")
+    if isinstance(scope, list):
+        return any(item.get("exam_type") == exam for item in scope)
+    named_exam = run.get("params", {}).get("exam_type")
+    return named_exam == exam if named_exam else None
+
+
+def live_school_state(exam, run, schools, progress=None):
+    """Число и пояснение без подмены неизвестной области или пустого входа нулем."""
+    if schools and schools["error"]:
+        return "—", "Не удалось получить результаты расчета школ."
+    if run is None:
+        return "—", "Расчет школ еще не выполнен."
+    covered = run_covers_exam(run, exam)
+    if covered is False:
+        return "—", "Экзамен не входит в выбранный расчет."
+    row = next((r for r in (schools or {}).get("rows", []) or []
+                if r["exam_type"] == exam), None)
+    if row and row.get("schools") is not None:
+        count = row["schools"]
+        evaluated = row.get("evaluated_schools", 0)
+        if count > 0:
+            return count, "Расчет завершен; показано число школ для дополнительной проверки."
+        if evaluated > 0:
+            return 0, f"Рассчитано школ: {evaluated}. Школ для дополнительной проверки нет."
+    if covered is None:
+        return "—", "Нет сведений об области или полноте выбранного расчета."
+    if progress and progress.get("awaiting_results", 0) > 0 and not progress.get("finalized"):
+        return "—", "Ожидаются окончательные результаты. Показателей школ в расчете пока нет."
+    return "—", "В выбранном расчете нет показателей подходящих школ."
+
+
+def live_rule_state(rule, rules, run, progress=None):
+    """Нулевой результат правила отличается от отсутствия подтвержденного расчета."""
+    if rules is None:
+        return "—", "Нет сведений об аномалиях."
+    value = rules.get(rule, 0)
+    if value:
+        return value, None
+    if rule == "A1" and progress and not progress.get("finalized"):
+        return "—", "А1: ожидаются окончательные результаты для сравнения школ."
+    if run is None:
+        return "—", "Нет подтвержденного завершенного расчета аномалий."
+    return 0, None
+
+
 def distribution_stats(rows):
     """Статистика участников по частотам; равномерный набор не имеет выраженной моды."""
     frequencies = defaultdict(int)
@@ -123,6 +173,11 @@ def is_delayed(row, now):
     limit = freshness_limit(row["endpoint"])
     return bool((row["lag_sec"] is not None and row["lag_sec"] > limit)
                 or is_stale(row["last_ok_at"], now, limit))
+
+
+def operational_sources(rows):
+    """Справочники опрашиваются по отдельному расписанию, не по порогу live 120 с."""
+    return [row for row in rows if not row["endpoint"].startswith("dictionaries/")]
 
 
 def anomaly_feed(state, rows, source):

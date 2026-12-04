@@ -136,8 +136,9 @@ class CsvPageTests(unittest.TestCase):
         for empty in (False, True):
             with self.subTest(empty=empty):
                 st, service, reader, read = self.make_page(empty)
-                choices = [7, "EGE", "02"] + ([] if empty else [("EGE", "02", "s001")])
+                choices = ["EGE", "02"] + ([] if empty else [("EGE", "02", "s001")])
                 with patch_pages("_read", side_effect=read), \
+                        patch_pages("_run_choice", return_value=7), \
                         patch_pages("_choice", side_effect=choices):
                     pages.analysis_page(st, service, "database")
                 args = st.download_button.call_args.kwargs
